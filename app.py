@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg2
 import psycopg2.extras
-from flask import Flask, render_template, request, jsonify, session, redirect, url_for
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, send_from_directory
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
@@ -199,6 +199,17 @@ def compute_streak(feeds):
 @app.route("/")
 def index():
     return render_template("index.html")
+
+
+PUBLIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
+
+
+@app.route("/<path:filename>")
+def public_files(filename):
+    # Trên Vercel, thư mục public/** được CDN phục vụ trực tiếp, route này
+    # thường không bị gọi tới. Route này chủ yếu để chạy được ở local
+    # (python app.py), vì Flask dev server không tự biết thư mục public/.
+    return send_from_directory(PUBLIC_DIR, filename)
 
 
 @app.route("/api/state")

@@ -1,12 +1,12 @@
 (function(){
   const LOVE_QUESTIONS = [
-    { q: "Em có nhớ anh không?", options: ["Có, em nhớ anh", "Em nhớ anh nhiều", "Em cực kỳ nhớ anh 🥹"] },
-    { q: "Hôm nay tâm trạng em thế nào?", options: ["Vui vẻ 😊", "Bình thường 😌", "Hơi mệt một chút 🥺"] },
-    { q: "Anh đáng yêu cỡ nào với em?", options: ["Đáng yêu", "Siêu đáng yêu", "Đáng yêu nhất thế giới 🥰"] },
-    { q: "Em có muốn ôm anh ngay bây giờ không?", options: ["Có chứ", "Muốn lắm luôn", "Muốn ôm ngay lập tức"] },
-    { q: "Nếu gặp anh lúc này, em sẽ làm gì?", options: ["Cười thật tươi", "Ôm thật chặt", "Hôn một cái 😳"] },
-    { q: "Hôm nay em nghĩ về anh mấy lần?", options: ["Vài lần thôi", "Rất nhiều lần", "Nghĩ cả ngày luôn 💭"] },
-    { q: "Em thấy tụi mình hợp nhau không?", options: ["Có", "Rất hợp", "Hợp cực kỳ luôn"] }
+    { q: "Em có nhớ anh không?", options: ["Không nhớ mấy","Có, em nhớ anh", "Em nhớ anh nhiều", "Em cực kỳ nhớ anh 🥹"] },
+    { q: "Hôm nay tâm trạng em thế nào?", options: ["Chán","Vui vẻ 😊", "Bình thường 😌", "Hơi mệt một chút 🥺"] },
+    { q: "Anh đáng yêu cỡ nào với em?", options: ["Thấy bình thường", "Đáng yêu", "Siêu đáng yêu", "Đáng yêu nhất thế giới 🥰"] },
+    { q: "Em có muốn ôm anh ngay bây giờ không?", options: ["Không","Có chứ", "Muốn lắm luôn", "Muốn ôm ngay lập tức"] },
+    { q: "Nếu gặp anh lúc này, em sẽ làm gì?", options: ["Không làm gì","Đấm (bằng môi)", "Ôm thật chặt", "Hôn một cái 😳"] },
+    { q: "Hôm nay em nghĩ về anh mấy lần?", options: ["Chưa nghĩ đến","Vài lần thôi", "Rất nhiều lần", "Nghĩ cả ngày luôn 💭"] },
+    { q: "Em thấy tụi mình hợp nhau không?", options: ["Không","Có", "Rất hợp", "Hợp cực kỳ luôn"] }
   ];
 
   const root = document.getElementById('mainArea');
@@ -113,6 +113,12 @@
 
   function render(s){
     currentState = s;
+
+    if(s.proposalAnswer === 'yes'){
+      renderThankYouScreen();
+      return;
+    }
+
     const stage = s.stage;
     const sleepy = s.sleepy;
     const isMax = s.nextThreshold === null;
@@ -188,6 +194,16 @@
     return overlay;
   }
 
+  // Khoá tất cả nút trong modal ngay lập tức (đồng bộ, trước khi gửi request),
+  // để tránh bấm 2 lần liên tiếp tạo ra 2 lượt gửi trong lúc đang chờ phản hồi.
+  function lockButtons(overlay){
+    overlay.querySelectorAll('button').forEach(b => {
+      b.disabled = true;
+      b.style.opacity = '0.55';
+      b.style.pointerEvents = 'none';
+    });
+  }
+
   // ---------- Bước hỏi danh xưng lần đầu ----------
   function openRelationshipModal(){
     const overlay = openModal(`
@@ -205,8 +221,10 @@
         err.textContent = 'Em điền câu trả lời nhé 🥺';
         return;
       }
+      lockButtons(overlay);
       const { ok, data } = await postJSON('/api/relationship-name', { name: val });
       if(!ok){
+        overlay.querySelectorAll('button').forEach(b => { b.disabled = false; b.style.opacity = '1'; b.style.pointerEvents = 'auto'; });
         err.textContent = 'Có lỗi xảy ra, thử lại nhé';
         return;
       }
@@ -230,6 +248,8 @@
     `);
     overlay.querySelectorAll('.level-btn').forEach(btn => {
       btn.onclick = async () => {
+        lockButtons(overlay);
+        const prevStage = currentState ? currentState.stage : null;
         const label = pick.options[btn.dataset.idx];
         const { ok, status, data } = await postJSON('/api/feed', {
           type: 'love',
@@ -249,7 +269,7 @@
         }
         spawnHearts();
         showToast('Đã gửi cho anh rồi nè 💌 Cảm ơn em!');
-        refresh();
+        refreshAndCelebrateIfLeveledUp(prevStage);
       };
     });
     overlay.querySelector('#cancelLove').onclick = () => overlay.remove();
@@ -269,6 +289,8 @@
         overlay.querySelector('#msgError').textContent = 'Em viết gì đó cho anh nhé 🥺';
         return;
       }
+      lockButtons(overlay);
+      const prevStage = currentState ? currentState.stage : null;
       const { ok, status, data } = await postJSON('/api/feed', { type: 'message', text: val });
       overlay.remove();
       if(!ok){
@@ -282,7 +304,7 @@
       }
       spawnHearts();
       showToast('Lời nhắn đã đến với anh rồi 💌 Cảm ơn em!');
-      refresh();
+      refreshAndCelebrateIfLeveledUp(prevStage);
     };
   }
 
@@ -298,30 +320,24 @@
         <div class="proposal-emoji">🎉😻💍</div>
         <div class="modal-title">Chúc mừng! Mèo đã lớn hết cỡ rồi</div>
         <div class="modal-sub proposal-question">Em có đồng ý làm bạn gái của anh không?</div>
-        <div class="proposal-hint" id="proposalHint"></div>
         <div class="proposal-actions">
           <button class="btn-primary proposal-yes" id="proposalYes">Có 🥰</button>
           <button class="btn-secondary proposal-thinking" id="proposalThinking">Em đang suy nghĩ</button>
         </div>
-        <button class="btn-ghost" id="closeProposal">Để em suy nghĩ thêm, đóng lại</button>
       </div>
     `;
+    // Không cho tắt bằng cách bấm ra ngoài — không có lựa chọn "để sau".
     document.body.appendChild(overlay);
 
     const yesBtn = overlay.querySelector('#proposalYes');
     const thinkingBtn = overlay.querySelector('#proposalThinking');
-    const hint = overlay.querySelector('#proposalHint');
-    const hints = [
-      'Nút "Có" đang lớn lên đấy nhé 👀',
-      'Càng suy nghĩ, nút "Có" càng to hơn 😏',
-      'Thôi nào, chỉ còn 1 lựa chọn thôi 🥹'
-    ];
 
     thinkingBtn.onclick = () => {
       thinkingClicks++;
-      const scale = 1 + thinkingClicks * 0.18;
-      yesBtn.style.transform = `scale(${scale})`;
-      hint.textContent = hints[Math.min(thinkingClicks - 1, hints.length - 1)];
+      const growScale = 1 + thinkingClicks * 0.22;
+      const shrinkScale = Math.max(0.35, 1 - thinkingClicks * 0.22);
+      yesBtn.style.transform = `scale(${growScale})`;
+      thinkingBtn.style.transform = `scale(${shrinkScale})`;
       if(thinkingClicks >= 3){
         thinkingBtn.classList.add('fading-out');
         setTimeout(() => thinkingBtn.remove(), 350);
@@ -329,18 +345,43 @@
     };
 
     yesBtn.onclick = async () => {
+      if(yesBtn.dataset.locked === '1') return;
+      yesBtn.dataset.locked = '1';
+      thinkingBtn.disabled = true;
+      thinkingBtn.style.pointerEvents = 'none';
       await postJSON('/api/proposal', { answer: 'yes' });
-      overlay.querySelector('.proposal-box').innerHTML = `
-        <div class="proposal-emoji">🎊💖🎊</div>
-        <div class="modal-title">Yayyy!</div>
-        <div class="modal-sub">Cảm ơn em đã đồng ý nhé 🥰 Việt Anh yêu em rất nhiều!</div>
-        <button class="btn-primary" id="closeProposalFinal" style="width:100%">Đóng</button>
-      `;
-      spawnHearts();
-      overlay.querySelector('#closeProposalFinal').onclick = () => { overlay.remove(); refresh(); };
+      overlay.remove();
+      renderThankYouScreen();
     };
+  }
 
-    overlay.querySelector('#closeProposal').onclick = () => overlay.remove();
+  let ambientHeartsInterval = null;
+
+  function renderThankYouScreen(){
+    if(ambientHeartsInterval){
+      clearInterval(ambientHeartsInterval);
+      ambientHeartsInterval = null;
+    }
+    root.innerHTML = `
+      <div class="card thankyou-card">
+        <div class="thankyou-emoji">💖🥰💖</div>
+        <div class="stage-label">Cảm ơn em đã đồng ý làm người yêu anh</div>
+        <div class="sub-label thankyou-text">Anh hứa sẽ luôn yêu em đến khi em không còn cần anh nữa.</div>
+      </div>
+    `;
+    const spawnAmbientHeart = () => {
+      const emojis = ['💖','💗','💕','💛','🥰'];
+      const h = document.createElement('div');
+      h.className = 'ambient-heart';
+      h.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+      h.style.left = Math.random()*100 + '%';
+      h.style.animationDuration = (3 + Math.random()*2.5) + 's';
+      h.style.fontSize = (16 + Math.random()*16) + 'px';
+      heartsLayer.appendChild(h);
+      setTimeout(() => h.remove(), 6000);
+    };
+    for(let i=0;i<10;i++) setTimeout(spawnAmbientHeart, i*150);
+    ambientHeartsInterval = setInterval(spawnAmbientHeart, 500);
   }
 
   function spawnHearts(){
@@ -368,6 +409,47 @@
   async function refresh(){
     const s = await fetchState();
     render(s);
+    return s;
+  }
+
+  async function refreshAndCelebrateIfLeveledUp(prevStage){
+    const s = await refresh();
+    if(typeof prevStage === 'number' && s.stage > prevStage && !s.showProposal){
+      celebrateLevelUp(s.stage, s.stageName);
+    }
+  }
+
+  function celebrateLevelUp(stage, stageName){
+    spawnConfetti();
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay levelup-overlay';
+    overlay.innerHTML = `
+      <div class="modal-box levelup-box">
+        <div class="levelup-emoji">🎉🐾🎉</div>
+        <div class="modal-title">Mèo lên cấp rồi!</div>
+        <div class="modal-sub levelup-name">${escapeHtml(stageName)}</div>
+        <button class="btn-primary" id="closeLevelUp" style="width:100%">Tuyệt vời! 💛</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
+    overlay.querySelector('#closeLevelUp').onclick = () => overlay.remove();
+    setTimeout(() => { if(overlay.isConnected) overlay.remove(); }, 4500);
+  }
+
+  function spawnConfetti(){
+    const emojis = ['🎉','✨','🎊','💛','💗','⭐'];
+    for(let i=0;i<22;i++){
+      const c = document.createElement('div');
+      c.className = 'confetti-piece';
+      c.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+      c.style.left = Math.random()*100 + '%';
+      c.style.animationDelay = (Math.random()*0.4) + 's';
+      c.style.animationDuration = (1.6 + Math.random()*0.8) + 's';
+      c.style.fontSize = (16 + Math.random()*12) + 'px';
+      heartsLayer.appendChild(c);
+      setTimeout(() => c.remove(), 2600);
+    }
   }
 
   secretPaw.addEventListener('click', () => {
@@ -390,6 +472,29 @@
     }
     render(s);
   }
+
+  // ---------- Hiệu ứng "ripple" khi bấm bất kỳ nút nào ----------
+  function createRipple(btn, clientX, clientY){
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 1.6;
+    const x = (clientX ?? (rect.left + rect.width / 2)) - rect.left - size / 2;
+    const y = (clientY ?? (rect.top + rect.height / 2)) - rect.top - size / 2;
+    const ripple = document.createElement('span');
+    ripple.className = 'btn-ripple';
+    ripple.style.width = size + 'px';
+    ripple.style.height = size + 'px';
+    ripple.style.left = x + 'px';
+    ripple.style.top = y + 'px';
+    btn.appendChild(ripple);
+    ripple.addEventListener('animationend', () => ripple.remove());
+    setTimeout(() => { if(ripple.isConnected) ripple.remove(); }, 700);
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    const btn = e.target.closest('button');
+    if(!btn || btn.disabled) return;
+    createRipple(btn, e.clientX, e.clientY);
+  });
 
   init();
 })();

@@ -145,13 +145,27 @@ button{
   font-family: 'Quicksand', sans-serif;
   font-weight: 700; font-size: 15px; border: none; border-radius: 16px;
   padding: 14px 16px; cursor: pointer; min-height: 48px;
-  transition: transform .12s ease, box-shadow .12s ease, opacity .15s;
+  position: relative; overflow: hidden;
+  transition: transform .12s ease, filter .12s ease, opacity .15s;
 }
-button:active{ transform: scale(0.97); }
+button:active{ transform: scale(0.94); }
+
+.btn-ripple{
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(74, 58, 69, 0.18);
+  transform: scale(0);
+  animation: rippleAnim .55s ease-out forwards;
+  pointer-events: none;
+  z-index: 1;
+}
+@keyframes rippleAnim{
+  to{ transform: scale(1); opacity: 0; }
+}
 
 .btn-primary{
   background: linear-gradient(135deg, var(--pink), var(--pink-deep));
-  color: #fff; box-shadow: 0 10px 20px -8px rgba(225,127,166,0.55);
+  color: #fff; filter: drop-shadow(0 8px 12px rgba(225,127,166,0.5));
 }
 .btn-secondary{ background: #FFF1E6; color: var(--fur-dark); }
 .btn-ghost{
@@ -299,6 +313,13 @@ textarea:focus, input:focus{ border-color: var(--pink); }
   opacity: 0;
   transform: scale(0.85);
 }
+/* Modal của proposal không cần cuộn nội bộ — bỏ overflow-y để tránh
+   trình duyệt tự clip luôn cả trục ngang (quirk của CSS overflow),
+   nếu không nút "Có" phóng to sẽ bị cắt mất phần vượt ra ngoài. */
+.proposal-overlay .modal-box{
+  overflow: visible;
+  max-height: none;
+}
 
 .loading-wrap{
   display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -309,3 +330,72 @@ textarea:focus, input:focus{ border-color: var(--pink); }
   border-top-color: var(--pink-deep); border-radius: 50%; animation: spin 0.8s linear infinite;
 }
 @keyframes spin{ to{ transform: rotate(360deg); } }
+
+/* Level-up celebration */
+.confetti-piece{
+  position: absolute;
+  top: -30px;
+  animation-name: confettiFall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+@keyframes confettiFall{
+  0%{ transform: translateY(0) rotate(0deg); opacity: 0; }
+  10%{ opacity: 1; }
+  100%{ transform: translateY(100vh) rotate(360deg); opacity: 0.9; }
+}
+
+.levelup-overlay{ z-index: 70; }
+.levelup-box{
+  text-align: center;
+  background: linear-gradient(180deg, #FFFFFF, #FFF6EE);
+  animation: levelupPop .35s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes levelupPop{
+  0%{ transform: scale(0.7); opacity: 0; }
+  100%{ transform: scale(1); opacity: 1; }
+}
+.levelup-emoji{ font-size: 36px; margin-bottom: 8px; }
+.levelup-name{
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--pink-deep);
+  margin-bottom: 16px;
+}
+
+/* Màn cảm ơn cuối cùng sau khi đồng ý */
+.thankyou-card{
+  padding-top: 40px;
+  padding-bottom: 40px;
+  background: linear-gradient(180deg, #FFFFFF, #FFF1F5);
+}
+.thankyou-emoji{
+  font-size: 40px;
+  margin-bottom: 10px;
+  animation: thankyouPulse 1.8s ease-in-out infinite;
+}
+@keyframes thankyouPulse{
+  0%, 100%{ transform: scale(1); }
+  50%{ transform: scale(1.08); }
+}
+.thankyou-text{
+  font-size: 14.5px;
+  line-height: 1.6;
+  max-width: 300px;
+  margin: 8px auto 0;
+}
+
+.ambient-heart{
+  position: absolute;
+  top: 100%;
+  animation-name: ambientFloat;
+  animation-timing-function: ease-out;
+  animation-fill-mode: forwards;
+  opacity: 0.9;
+}
+@keyframes ambientFloat{
+  0%{ transform: translateY(0) translateX(0); opacity: 0; }
+  10%{ opacity: 0.9; }
+  100%{ transform: translateY(-110vh) translateX(20px); opacity: 0; }
+}
