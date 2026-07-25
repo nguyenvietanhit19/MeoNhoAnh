@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lịch sử yêu thương</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="meo-nho-anh-root">
+    <div class="header-row">
+      <div class="brand">🐾 Mèo Nhớ Anh</div>
+      <form method="POST" action="{{ url_for('owner_logout') }}">
+        <button type="submit" class="btn-ghost">Đăng xuất</button>
+      </form>
+    </div>
+
+    <div class="owner-panel">
+      <div class="owner-stats">
+        <div class="owner-stat-card">
+          <div class="owner-stat-num">{{ total }}</div>
+          <div class="owner-stat-label">Tổng lượt tương tác</div>
+        </div>
+        <div class="owner-stat-card">
+          <div class="owner-stat-num">{{ streak }}</div>
+          <div class="owner-stat-label">Ngày liên tiếp</div>
+        </div>
+      </div>
+
+      <div class="feed-list">
+        {% if items|length == 0 %}
+          <div class="empty-state">Chưa có tương tác nào 🐾</div>
+        {% else %}
+          {% for item in items %}
+            <div class="feed-item">
+              <div class="feed-icon">{{ item.icon }}</div>
+              <div class="feed-body">
+                <div class="feed-main">{{ item.main }}</div>
+                <div class="feed-time">{{ item.time }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Khu vực riêng tư</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="meo-nho-anh-root">
+    <div class="header-row">
+      <div class="brand">🐾 Mèo Nhớ Anh</div>
+    </div>
+    <div class="card" style="max-width:380px;">
+      <div class="stage-label">Khu vực riêng tư</div>
+      <div class="sub-label">Nhập mật khẩu để xem lịch sử</div>
+      <form method="POST" action="{{ url_for('owner_login') }}" style="width:100%; margin-top:16px;">
+        <input type="password" name="pin" placeholder="Mật khẩu" autofocus required>
+        {% if error %}
+          <div class="error-text">{{ error }}</div>
+        {% else %}
+          <div class="error-text"></div>
+        {% endif %}
+        <button type="submit" class="btn-primary" style="width:100%;">Xem lịch sử</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
