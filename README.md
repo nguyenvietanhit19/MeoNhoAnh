@@ -58,8 +58,19 @@ của service chạy code Flask, set thêm `OWNER_PIN` và `SECRET_KEY`, deploy 
 
 ## Đổi mật khẩu xem lịch sử
 
-Chỉ cần vào phần Environment Variables trên Render/Railway, sửa giá trị `OWNER_PIN`,
+Chỉ cần vào phần Environment Variables trên Render/Railway/Vercel, sửa giá trị `OWNER_PIN`,
 sau đó redeploy lại service.
+
+## Các tính năng hiện có
+
+- Hỏi danh xưng ("Bạn là gì của Việt Anh?") ở lần vào đầu tiên, hiển thị mãi ở đầu trang.
+- Giới hạn 3 lượt cho ăn/ngày (tính theo giờ Việt Nam, reset lúc 0h).
+- "Cho ăn tình yêu" hỏi 1 trong nhiều câu ngẫu nhiên (không chỉ hỏi nhớ hay không).
+- Hiệu ứng trái tim bay lên + thông báo cảm ơn mỗi lần gửi tình yêu/lời nhắn.
+- Giao diện responsive, tối ưu riêng cho điện thoại (chống zoom khi gõ trên iOS, an toàn vùng notch).
+- Khi đạt mốc 31 lượt tương tác (giai đoạn cuối), tự hiện màn chúc mừng + lời tỏ tình
+  "Em có đồng ý làm bạn gái của anh không?" — nút "Em đang suy nghĩ" phóng to nút "Có" sau
+  mỗi lần bấm, tới lần thứ 3 thì tự biến mất, chỉ còn lại nút "Có".
 
 ## Cấu trúc project
 

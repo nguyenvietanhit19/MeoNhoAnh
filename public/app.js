@@ -1,27 +1,33 @@
 (function(){
-  const LEVELS = [
-    { key: 'co', label: 'Có, em nhớ anh' },
-    { key: 'nho_nhieu', label: 'Em nhớ anh nhiều' },
-    { key: 'cuc_ky', label: 'Em cực kỳ nhớ anh 🥹' }
+  const LOVE_QUESTIONS = [
+    { q: "Em có nhớ anh không?", options: ["Có, em nhớ anh", "Em nhớ anh nhiều", "Em cực kỳ nhớ anh 🥹"] },
+    { q: "Hôm nay tâm trạng em thế nào?", options: ["Vui vẻ 😊", "Bình thường 😌", "Hơi mệt một chút 🥺"] },
+    { q: "Anh đáng yêu cỡ nào với em?", options: ["Đáng yêu", "Siêu đáng yêu", "Đáng yêu nhất thế giới 🥰"] },
+    { q: "Em có muốn ôm anh ngay bây giờ không?", options: ["Có chứ", "Muốn lắm luôn", "Muốn ôm ngay lập tức"] },
+    { q: "Nếu gặp anh lúc này, em sẽ làm gì?", options: ["Cười thật tươi", "Ôm thật chặt", "Hôn một cái 😳"] },
+    { q: "Hôm nay em nghĩ về anh mấy lần?", options: ["Vài lần thôi", "Rất nhiều lần", "Nghĩ cả ngày luôn 💭"] },
+    { q: "Em thấy tụi mình hợp nhau không?", options: ["Có", "Rất hợp", "Hợp cực kỳ luôn"] }
   ];
 
   const root = document.getElementById('mainArea');
   const heartsLayer = document.getElementById('heartsLayer');
   const secretPaw = document.getElementById('secretPaw');
   let pawClicks = [];
+  let currentState = null;
 
   async function fetchState(){
     const res = await fetch('/api/state');
     return res.json();
   }
 
-  async function postFeed(payload){
-    const res = await fetch('/api/feed', {
+  async function postJSON(url, payload){
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    return res.json();
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
   }
 
   function catSVG(stage, sleepy){
@@ -106,6 +112,7 @@
   }
 
   function render(s){
+    currentState = s;
     const stage = s.stage;
     const sleepy = s.sleepy;
     const isMax = s.nextThreshold === null;
@@ -113,9 +120,11 @@
     const nextThreshold = s.nextThreshold;
     const progressPct = isMax ? 100 : Math.min(100, Math.round(((s.totalFeeds - prevThreshold) / (nextThreshold - prevThreshold)) * 100));
     const remain = isMax ? 0 : (nextThreshold - s.totalFeeds);
+    const noFeedsLeft = s.remainingToday <= 0;
 
     root.innerHTML = `
       <div class="card">
+        ${s.relationshipName ? `<div class="relationship-badge">💕 ${escapeHtml(s.relationshipName)} của Việt Anh</div>` : ''}
         <div class="stage-label">${s.stageName}</div>
         <div class="sub-label">${sleepy ? 'Đã lâu chưa được yêu thương, mèo đang thiu thiu ngủ...' : s.stageSub}</div>
         <div class="cat-stage-wrap">
@@ -128,15 +137,26 @@
         </div>
         <div class="stats-row">
           <div class="stat-pill">💗 ${s.totalFeeds} lần yêu thương</div>
+          <div class="stat-pill stat-pill-alt">🍽️ Còn ${s.remainingToday}/${s.dailyLimit} lượt hôm nay</div>
         </div>
         <div class="actions">
-          <button class="btn-primary" id="btnFeedLove">Cho ăn tình yêu 💗</button>
-          <button class="btn-secondary" id="btnFeedMsg">Gửi lời nhắn cho anh 💌</button>
+          ${noFeedsLeft ? `
+            <div class="limit-notice">Hôm nay hết lượt cho ăn rồi, mai quay lại nhé 💛</div>
+          ` : `
+            <button class="btn-primary" id="btnFeedLove">Cho ăn tình yêu 💗</button>
+            <button class="btn-secondary" id="btnFeedMsg">Gửi lời nhắn cho anh 💌</button>
+          `}
         </div>
       </div>
     `;
-    document.getElementById('btnFeedLove').onclick = openLoveModal;
-    document.getElementById('btnFeedMsg').onclick = openMsgModal;
+    if(!noFeedsLeft){
+      document.getElementById('btnFeedLove').onclick = openLoveModal;
+      document.getElementById('btnFeedMsg').onclick = openMsgModal;
+    }
+
+    if(s.showProposal){
+      openProposalModal();
+    }
   }
 
   function renderLoading(){
@@ -150,30 +170,85 @@
     `;
   }
 
-  function openModal(innerHTML){
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function openModal(innerHTML, opts){
+    opts = opts || {};
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.innerHTML = `<div class="modal-box">${innerHTML}</div>`;
-    overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
+    if(!opts.persistent){
+      overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.remove(); });
+    }
     document.body.appendChild(overlay);
     return overlay;
   }
 
-  function openLoveModal(){
+  // ---------- Bước hỏi danh xưng lần đầu ----------
+  function openRelationshipModal(){
     const overlay = openModal(`
-      <div class="modal-title">Em có nhớ anh không?</div>
-      <div class="modal-sub">Chọn mức độ nè</div>
+      <div class="modal-title">Chào em 👋</div>
+      <div class="modal-sub">Trước khi bắt đầu, cho anh hỏi: em là gì của Việt Anh?</div>
+      <input type="text" id="relName" placeholder="VD: bạn gái, người yêu, vợ tương lai..." maxlength="60"/>
+      <div class="error-text" id="relError"></div>
+      <button class="btn-primary" id="saveRelName" style="width:100%">Xác nhận</button>
+    `, { persistent: true });
+
+    const submit = async () => {
+      const val = overlay.querySelector('#relName').value.trim();
+      const err = overlay.querySelector('#relError');
+      if(!val){
+        err.textContent = 'Em điền câu trả lời nhé 🥺';
+        return;
+      }
+      const { ok, data } = await postJSON('/api/relationship-name', { name: val });
+      if(!ok){
+        err.textContent = 'Có lỗi xảy ra, thử lại nhé';
+        return;
+      }
+      overlay.remove();
+      init();
+    };
+    overlay.querySelector('#saveRelName').onclick = submit;
+    overlay.querySelector('#relName').addEventListener('keydown', (e) => { if(e.key === 'Enter') submit(); });
+  }
+
+  // ---------- Cho ăn tình yêu ----------
+  function openLoveModal(){
+    const pick = LOVE_QUESTIONS[Math.floor(Math.random() * LOVE_QUESTIONS.length)];
+    const overlay = openModal(`
+      <div class="modal-title">${pick.q}</div>
+      <div class="modal-sub">Chọn 1 đáp án nè</div>
       <div class="level-options">
-        ${LEVELS.map(l => `<button class="level-btn" data-key="${l.key}">${l.label}</button>`).join('')}
+        ${pick.options.map((opt, i) => `<button class="level-btn" data-idx="${i}">${opt}</button>`).join('')}
       </div>
       <button class="btn-ghost" id="cancelLove">Để sau</button>
     `);
     overlay.querySelectorAll('.level-btn').forEach(btn => {
       btn.onclick = async () => {
-        await postFeed({ type: 'love', level: btn.dataset.key });
+        const label = pick.options[btn.dataset.idx];
+        const { ok, status, data } = await postJSON('/api/feed', {
+          type: 'love',
+          question: pick.q,
+          level: 'opt' + btn.dataset.idx,
+          levelLabel: label
+        });
         overlay.remove();
+        if(!ok){
+          if(status === 429){
+            showToast(data.message || 'Hôm nay hết lượt rồi 💛');
+            refresh();
+          } else {
+            showToast('Có lỗi xảy ra, thử lại nhé');
+          }
+          return;
+        }
         spawnHearts();
-        showToast('Đã gửi cho anh rồi nè 💌');
+        showToast('Đã gửi cho anh rồi nè 💌 Cảm ơn em!');
         refresh();
       };
     });
@@ -194,12 +269,78 @@
         overlay.querySelector('#msgError').textContent = 'Em viết gì đó cho anh nhé 🥺';
         return;
       }
-      await postFeed({ type: 'message', text: val });
+      const { ok, status, data } = await postJSON('/api/feed', { type: 'message', text: val });
       overlay.remove();
+      if(!ok){
+        if(status === 429){
+          showToast(data.message || 'Hôm nay hết lượt rồi 💛');
+          refresh();
+        } else {
+          showToast('Có lỗi xảy ra, thử lại nhé');
+        }
+        return;
+      }
       spawnHearts();
-      showToast('Lời nhắn đã đến với anh rồi 💌');
+      showToast('Lời nhắn đã đến với anh rồi 💌 Cảm ơn em!');
       refresh();
     };
+  }
+
+  // ---------- Màn tỏ tình khi đạt giai đoạn cuối ----------
+  function openProposalModal(){
+    if(document.querySelector('.proposal-overlay')) return;
+
+    let thinkingClicks = 0;
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay proposal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-box proposal-box">
+        <div class="proposal-emoji">🎉😻💍</div>
+        <div class="modal-title">Chúc mừng! Mèo đã lớn hết cỡ rồi</div>
+        <div class="modal-sub proposal-question">Em có đồng ý làm bạn gái của anh không?</div>
+        <div class="proposal-hint" id="proposalHint"></div>
+        <div class="proposal-actions">
+          <button class="btn-primary proposal-yes" id="proposalYes">Có 🥰</button>
+          <button class="btn-secondary proposal-thinking" id="proposalThinking">Em đang suy nghĩ</button>
+        </div>
+        <button class="btn-ghost" id="closeProposal">Để em suy nghĩ thêm, đóng lại</button>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const yesBtn = overlay.querySelector('#proposalYes');
+    const thinkingBtn = overlay.querySelector('#proposalThinking');
+    const hint = overlay.querySelector('#proposalHint');
+    const hints = [
+      'Nút "Có" đang lớn lên đấy nhé 👀',
+      'Càng suy nghĩ, nút "Có" càng to hơn 😏',
+      'Thôi nào, chỉ còn 1 lựa chọn thôi 🥹'
+    ];
+
+    thinkingBtn.onclick = () => {
+      thinkingClicks++;
+      const scale = 1 + thinkingClicks * 0.18;
+      yesBtn.style.transform = `scale(${scale})`;
+      hint.textContent = hints[Math.min(thinkingClicks - 1, hints.length - 1)];
+      if(thinkingClicks >= 3){
+        thinkingBtn.classList.add('fading-out');
+        setTimeout(() => thinkingBtn.remove(), 350);
+      }
+    };
+
+    yesBtn.onclick = async () => {
+      await postJSON('/api/proposal', { answer: 'yes' });
+      overlay.querySelector('.proposal-box').innerHTML = `
+        <div class="proposal-emoji">🎊💖🎊</div>
+        <div class="modal-title">Yayyy!</div>
+        <div class="modal-sub">Cảm ơn em đã đồng ý nhé 🥰 Việt Anh yêu em rất nhiều!</div>
+        <button class="btn-primary" id="closeProposalFinal" style="width:100%">Đóng</button>
+      `;
+      spawnHearts();
+      overlay.querySelector('#closeProposalFinal').onclick = () => { overlay.remove(); refresh(); };
+    };
+
+    overlay.querySelector('#closeProposal').onclick = () => overlay.remove();
   }
 
   function spawnHearts(){
@@ -239,8 +380,16 @@
     }
   });
 
-  (async function init(){
+  async function init(){
     renderLoading();
-    await refresh();
-  })();
+    const s = await fetchState();
+    if(!s.relationshipName){
+      root.innerHTML = '';
+      openRelationshipModal();
+      return;
+    }
+    render(s);
+  }
+
+  init();
 })();
